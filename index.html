@@ -45,7 +45,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <h1>Projector room planner</h1>
 <label class="f" for="res" style="margin-top:0">Resolution</label>
 <select id="res"><option value="uhd">UHD, 3840 x 2160</option><option value="hd">HD, 1920 x 1080</option><option value="wuxga" selected>WUXGA, 1920 x 1200</option><option value="wxga">WXGA, 1280 x 800</option><option value="xga">XGA, 1024 x 768</option><option value="vga">VGA, 640 x 480</option></select>
-<label class="f" for="dist">Distance from wall <output id="distO" for="dist"></output></label><input type="range" id="dist" min="3" max="28" step="0.25" value="18">
+<label class="f" for="dist">Distance from wall <output id="distO" for="dist"></output></label><input type="range" id="dist" min="3" max="28" step="0.25" value="15.75">
 <label class="f" for="high">Lens height from floor <output id="highO" for="high"></output></label><input type="range" id="high" min="2" max="11.75" step="0.25" value="10.5">
 <dl class="big"><dt>Throw ratio</dt><dd id="tr"></dd><dt>Blend overlap</dt><dd id="bl"></dd></dl>
 <dl class="more" id="more"></dl>
@@ -75,7 +75,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <script src="lib/OrbitControls.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),W=40.75,H=12.5,DEEP=30.75,KEY='roomPlanner1';
+const $=i=>document.getElementById(i),W=40.75,H=12.5,DEEP=30.75,KEY='roomPlanner2';
 const RES={uhd:['UHD',3840,2160],hd:['HD',1920,1080],wuxga:['WUXGA',1920,1200],wxga:['WXGA',1280,800],xga:['XGA',1024,768],vga:['VGA',640,480]};
 const COL=['#28bfe6','#f468a6','#ffce33'],BEAMX=[[14.9,15.7],[33.58,34.42]];
 const IDS=['res','dist','high','c1x','c1z','c2x','c2z','cd','bd'],BOX=['mark','ramp','cone'],DEF={c1x:198,c1z:126,c2x:409,c2z:186,cd:10,bd:9};
