@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Projector room planner</title>
+<meta name="description" content="Interactive to-scale 3D room for planning a three-projector blended wall: throw ratio, blend, lens shift and column shadows.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{--bg:#101112;--panel:#18191b;--ink:#f4f4f2;--soft:#b4b6b9;--line:#3a3c40;--p1:#28bfe6;--p2:#f468a6;--p3:#ffce33;--bad:#ff6a5c;--ok:#f4f4f2}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip}
+a{color:inherit;text-underline-offset:3px}button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--p3);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100dvh}
+#stage{position:relative;overflow:hidden;background:#0b0c0d}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.tag{position:absolute;left:0;top:0;padding:2px 7px;border-radius:3px;background:#0b0c0dcc;font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none;will-change:transform}
+#views{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;right:12px}
+.b{background:#24262a;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer}.b:hover{background:#30333a}
+aside{overflow-y:auto;background:var(--panel);padding:18px 20px 40px;border-left:1px solid var(--line)}
+h1{font-size:25px;line-height:1.1;font-weight:800;font-stretch:108%;margin:0 0 14px}h2{font-size:19px;margin:0 0 8px;font-weight:800}
+label.f{display:flex;justify-content:space-between;gap:10px;font-weight:600;margin-top:14px}label.f output{font-weight:800;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:34px;accent-color:var(--p3);margin:0;display:block}
+select,input[type=number]{width:100%;min-height:44px;background:#24262a;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:16px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;margin:18px 0 10px;padding-top:14px;border-top:4px solid var(--ink)}
+.big dt{font-size:14px;color:var(--soft);grid-row:1}.big dd{margin:0;font-size:46px;line-height:1.05;font-weight:800;font-stretch:108%;font-variant-numeric:tabular-nums}
+.more{margin:0;display:grid;grid-template-columns:auto auto;font-size:15px}.more dt{color:var(--soft);padding:5px 0;border-bottom:1px solid var(--line)}.more dd{margin:0;padding:5px 0;border-bottom:1px solid var(--line);text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#clear{margin:16px 0;padding:0;list-style:none}#clear li{display:grid;grid-template-columns:34px 1fr;padding:4px 0}#clear b{font-weight:800}.bad{color:var(--bad);font-weight:700}
+.ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--p3)}
+section{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+#go{display:flex;align-items:center;justify-content:center;text-decoration:none;width:100%;background:var(--p3);color:#111;font-weight:800;border:0;font-size:18px;min-height:52px}#go:hover{background:#ffdb66}
+#need{font-size:15px;color:var(--soft);margin:8px 0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{font-size:14px}
+.note{font-size:14px;color:var(--soft)}
+@media(max-width:860px){main{display:block;height:auto}#stage{position:sticky;top:0;height:46dvh;min-height:270px;z-index:2}aside{border:0;overflow:visible}#views{left:8px;bottom:8px;gap:4px}#views .b{padding:6px 10px}.tag{font-size:13px}}
+</style></head><body>
+<main>
+<div id="stage"><canvas id="view" role="img" aria-label="3D room"></canvas><div id="tags" aria-hidden="true"></div>
+<div id="views" role="group" aria-label="Camera"><button class="b" data-v="room">Room</button><button class="b" data-v="plan">Plan</button><button class="b" data-v="wall">Wall</button><button class="b" data-v="side">Side</button></div></div>
+<aside>
+<h1>Projector room planner</h1>
+<label class="f" for="res" style="margin-top:0">Resolution</label>
+<select id="res"><option value="uhd">UHD, 3840 x 2160</option><option value="hd">HD, 1920 x 1080</option><option value="wuxga" selected>WUXGA, 1920 x 1200</option><option value="wxga">WXGA, 1280 x 800</option><option value="xga">XGA, 1024 x 768</option><option value="vga">VGA, 640 x 480</option></select>
+<label class="f" for="dist">Distance from wall <output id="distO" for="dist"></output></label><input type="range" id="dist" min="3" max="28" step="0.25" value="18">
+<label class="f" for="high">Lens height from floor <output id="highO" for="high"></output></label><input type="range" id="high" min="2" max="11.75" step="0.25" value="10.5">
+<dl class="big"><dt>Throw ratio</dt><dd id="tr"></dd><dt>Blend overlap</dt><dd id="bl"></dd></dl>
+<dl class="more" id="more"></dl>
+<h2 style="margin-top:18px">Column clearance</h2>
+<ul id="clear" style="margin-top:0"></ul>
+<p id="hint" class="note" style="margin:0 0 8px"></p>
+<div class="ck"><input type="checkbox" id="mark" checked><label for="mark">Mark blocked light on the wall</label></div>
+<div class="ck"><input type="checkbox" id="ramp" checked><label for="ramp">Fade the overlaps (blend on)</label></div>
+<div class="ck"><input type="checkbox" id="cone" checked><label for="cone">Show light beams</label></div>
+<section><h2>Find projectors that fit</h2>
+<p id="need" style="margin-top:0"></p>
+<a class="b" id="go" target="_blank" rel="noopener" href="https://www.google.com/search?q=projector">Search Google for projectors</a>
+<p class="note">Opens in a new tab with these specs filled in. Check each result against the numbers above.</p></section>
+<section><details><summary>Room measurements</summary>
+<p class="note" style="margin-top:0">From the venue's drawings. Column positions are approximate. The beam depth is an estimate from a photo, and so is the left beam's position. Enter site measurements here, in inches.</p>
+<div class="two">
+<label for="c1x">Column 1, from window wall<input type="number" id="c1x" min="20" max="470" value="198"></label><label for="c1z">Column 1, from projection wall<input type="number" id="c1z" min="12" max="340" value="126"></label>
+<label for="c2x">Column 2, from window wall<input type="number" id="c2x" min="20" max="470" value="409"></label><label for="c2z">Column 2, from projection wall<input type="number" id="c2z" min="12" max="340" value="186"></label>
+<label for="cd">Column width<input type="number" id="cd" min="2" max="30" value="10"></label><label for="bd">Ceiling beam depth<input type="number" id="bd" min="0" max="36" value="9"></label></div>
+<p class="note">Columns are measured to their centers. The wall is 489 in wide and 150 in high.</p>
+<button class="b" id="reset">Reset measurements</button></details></section>
+<p id="live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+</aside></main>
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),W=40.75,H=12.5,DEEP=30.75,KEY='roomPlanner1';
+const RES={uhd:['UHD',3840,2160],hd:['HD',1920,1080],wuxga:['WUXGA',1920,1200],wxga:['WXGA',1280,800],xga:['XGA',1024,768],vga:['VGA',640,480]};
+const COL=['#28bfe6','#f468a6','#ffce33'],BEAMX=[[14.9,15.7],[33.58,34.42]];
+const IDS=['res','dist','high','c1x','c1z','c2x','c2z','cd','bd'],BOX=['mark','ramp','cone'],DEF={c1x:198,c1z:126,c2x:409,c2z:186,cd:10,bd:9};
+// ---------- saved state
+const pack=()=>({v:Object.fromEntries(IDS.map(i=>[i,$(i).value])),b:Object.fromEntries(BOX.map(i=>[i,$(i).checked]))});
+const unpack=s=>{if(!s)return;for(const i of IDS)if(s.v?.[i]!=null&&s.v[i]!=='')$(i).value=s.v[i];for(const i of BOX)if(s.b&&i in s.b)$(i).checked=s.b[i];};
+try{unpack(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(pack()))}catch(e){}};
+// ---------- geometry, all in feet. x from window wall, y up, z out from the projection wall
+const num=i=>{const e=$(i),v=parseFloat(e.value);return Number.isFinite(v)?Math.min(+e.max,Math.max(+e.min,v)):DEF[i]};
+function layout(D=+$('dist').value){
+  const [name,pw,ph]=RES[$('res').value],w=H*pw/ph,step=(W-w)/2,h=+$('high').value;
+  const cx=[0,1,2].map(i=>w/2+i*step),r=num('cd')/24;
+  return{name,pw,ph,w,step,D,h,cx,left:cx.map(c=>c-w/2),over:w-step,blend:(w-step)/w,tr:D/w,shift:(h-H/2)/H,
+    cols:[[num('c1x')/12,num('c1z')/12],[num('c2x')/12,num('c2z')/12]],r,beamY:H-num('bd')/12};
+}
+// gap in feet between a projector's fan of light and a column; negative means blocked
+function gap(L,i,c){
+  const dz=L.D-c[1],dx=c[0]-L.cx[i];
+  if(dz<=-L.r)return 99;
+  const a=Math.atan(L.w/2/L.D),s=Math.abs(dx)*Math.cos(a)-dz*Math.sin(a);
+  return s-L.r;
+}
+const clearAll=L=>[0,1,2].every(i=>L.cols.every(c=>gap(L,i,c)>=0));
+const hitCol=(L,i,x)=>L.cols.some(c=>{ // ray in plan from lens i to wall point x
+  const ax=L.cx[i],az=L.D,bx=x-ax,bz=-az,t=Math.min(1,Math.max(0,((c[0]-ax)*bx+(c[1]-az)*bz)/(bx*bx+bz*bz)));
+  return Math.hypot(ax+bx*t-c[0],az+bz*t-c[1])<L.r});
+const hitBeam=(L,i,x,y)=>BEAMX.some(([a,b])=>{
+  const dx=x-L.cx[i],dy=y-L.h,ys=[];
+  for(const e of[a,b]){const t=dx?(e-L.cx[i])/dx:-1;if(t>0&&t<1)ys.push(L.h+dy*t)}
+  return ys.some(v=>v>L.beamY)});
+function coverage(L){
+  let dark=0,n=0;const lost=[0,0,0],tot=[0,0,0];
+  for(let x=.05;x<W;x+=.1){const inn=[0,1,2].map(i=>x>=L.left[i]&&x<=L.left[i]+L.w),hc=inn.map((v,i)=>v&&hitCol(L,i,x));
+    for(let y=.125;y<H;y+=.25){n++;let lit=0;
+      if(y>L.beamY&&BEAMX.some(([a,b])=>x>a&&x<b))continue;
+      for(let i=0;i<3;i++)if(inn[i]){tot[i]++;if(hc[i])lost[i]++;else if(!hitBeam(L,i,x,y))lit=1}
+      if(!lit)dark++}}
+  return{dark:dark*.025,lost:lost.map((v,i)=>v/tot[i])};
+}
+const ft=v=>{let i=Math.round(v*12),f=Math.floor(i/12);i-=f*12;return i?`${f} ft ${i} in`:`${f} ft`},p1=v=>(v*100).toFixed(1)+'%',n2=v=>v.toFixed(2);
+// ---------- 3D
+let paint=()=>{},setView=()=>{};
+try{
+  const cv=$('view'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});ren.setClearColor(0x0b0c0d);
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(42,1,.1,400),orb=new THREE.OrbitControls(cam,cv);orb.maxDistance=140;orb.minDistance=3;
+  const pats=[0,1,2].map(()=>{const c=document.createElement('canvas');c.width=1600;c.height=1000;const t=new THREE.CanvasTexture(c);t.anisotropy=ren.capabilities.getMaxAnisotropy();return t});
+  const V3=(...a)=>new THREE.Vector3(...a),V2=(...a)=>new THREE.Vector2(...a);
+  const U={lens:{value:[V3(),V3(),V3()]},left:{value:[0,0,0]},w:{value:20},t0:{value:pats[0]},t1:{value:pats[1]},t2:{value:pats[2]},col:{value:[V2(),V2()]},r:{value:.4},by:{value:11.75},mark:{value:1},ramp:{value:1}};
+  const vs='varying vec3 p;varying vec3 n;void main(){vec4 q=modelMatrix*vec4(position,1.);p=q.xyz;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*q;}';
+  const fs=`precision highp float;varying vec3 p;varying vec3 n;uniform vec3 base;uniform float wall;uniform vec3 lens[3];uniform float left[3];uniform float w,r,by,mark,ramp;uniform vec2 col[2];uniform sampler2D t0,t1,t2;
+  float seg(vec2 a,vec2 b,vec2 c){vec2 d=b-a;float t=clamp(dot(c-a,d)/dot(d,d),0.,1.);return length(a+d*t-c);}
+  bool colHit(vec3 L){for(int k=0;k<2;k++){if(length(p.xz-col[k])<r+.03)continue;if(seg(L.xz,p.xz,col[k])<r)return true;}return false;}
+  bool slab(vec3 L,float a,float b){vec3 d=p-L;vec3 lo=vec3(a,by,-1.),hi=vec3(b,12.6,31.);vec3 iv=1./(d+vec3(1e-6));vec3 q=(lo-L)*iv,s=(hi-L)*iv;vec3 mn=min(q,s),mx=max(q,s);float e=max(max(mn.x,mn.y),mn.z),f=min(min(mx.x,mx.y),mx.z);return e<f&&e<.997&&f>0.;}
+  void main(){vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;
+    vec3 c=base*(.5+.32*max(0.,N.y)+.18*abs(N.z)+.08*N.x);
+    vec3 img[3];float wt[3];float ok[3];float sum=0.;float blocked=0.;float any=0.;
+    for(int i=0;i<3;i++){img[i]=vec3(0.);wt[i]=0.;ok[i]=0.;vec3 L=lens[i];vec3 d=p-L;if(d.z>=-.001)continue;
+      vec3 q=L+d*(L.z/(L.z-p.z));vec2 uv=vec2((q.x-left[i])/w,q.y/12.5);
+      if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)continue;
+      float a=i==0?1000.:q.x-left[i],b=i==2?1000.:left[i]+w-q.x;wt[i]=max(.0001,min(a,b));sum+=wt[i];
+      if(dot(N,-d)<=0.)continue;
+      bool ch=colHit(L);if(ch)blocked=1.;
+      if(ch||slab(L,14.9,15.7)||slab(L,33.58,34.42))continue;
+      ok[i]=1.;any=1.;img[i]=i==0?texture2D(t0,uv).rgb:(i==1?texture2D(t1,uv).rgb:texture2D(t2,uv).rgb);}
+    vec3 lit=vec3(0.);for(int i=0;i<3;i++)lit+=img[i]*ok[i]*(ramp>.5?wt[i]/max(sum,.0001):.8);
+    c=c*(1.-.55*any)+lit*(wall>.5?1.:.8);
+    if(wall>.5&&mark>.5){float s=step(.5,fract((p.x+p.y)*1.6));if(any<.5)c=mix(vec3(.55,.05,.03),vec3(1.,.3,.22),s);else if(blocked>.5)c=mix(c,vec3(1.,.3,.22),.55*s);}
+    gl_FragColor=vec4(c,1.);}`;
+  const mat=(hex,wall=0,side=THREE.FrontSide)=>new THREE.ShaderMaterial({uniforms:{...U,base:{value:new THREE.Color(hex)},wall:{value:wall}},vertexShader:vs,fragmentShader:fs,side});
+  const flat=(hex,o=1)=>new THREE.MeshBasicMaterial({color:hex,transparent:o<1,opacity:o,depthWrite:o===1});
+  const add=m=>(scene.add(m),m);
+  // quad from corner a along u then v; faces u x v
+  const quad=(a,u,v,m)=>{const g=new THREE.BufferGeometry(),A=V3(...a),B=A.clone().add(V3(...u)),C=B.clone().add(V3(...v)),D=A.clone().add(V3(...v));
+    g.setAttribute('position',new THREE.Float32BufferAttribute([A,B,C,A,C,D].flatMap(k=>k.toArray()),3));g.computeVertexNormals();return add(new THREE.Mesh(g,m))};
+  const box=(x0,x1,y0,y1,z0,z1,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),m);b.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);return add(b)};
+  const mw=mat('#5b5e63'),glass=flat('#8fc7da',.34),door=mat('#3d3029'),eps=.03;
+  const floor=new THREE.Shape([[0,0],[43.75,0],[43.75,6.5],[42.08,6.5],[42.08,DEEP],[6.75,DEEP],[6.75,28.7],[2.1,24],[0,24]].map(a=>V2(a[0],-a[1])));
+  const fl=add(new THREE.Mesh(new THREE.ShapeGeometry(floor),mat('#4a4642')));fl.rotation.x=-Math.PI/2;
+  const ce=add(new THREE.Mesh(new THREE.ShapeGeometry(floor),mat('#55585c',0,THREE.BackSide)));ce.rotation.x=-Math.PI/2;ce.position.y=H;
+  quad([0,0,0],[W,0,0],[0,H,0],mat('#6a6d72',1));quad([W,0,0],[3,0,0],[0,H,0],mw);quad([W+.05,0,eps],[2.9,0,0],[0,7,0],door);
+  quad([0,0,24],[0,0,-24],[0,H,0],mw);quad([eps,2.92,24],[0,0,-5.42],[0,4.75,0],glass);quad([eps,8.13,12.04],[0,0,-4.46],[0,3.87,0],glass);
+  quad([2.1,0,24],[-2.1,0,0],[0,H,0],mw);quad([6.75,0,28.7],[-4.65,0,-4.7],[0,8.33,0],glass);quad([6.75,8.33,28.7],[-4.65,0,-4.7],[0,4.17,0],mw);
+  quad([6.75,0,DEEP],[0,0,-2.05],[0,H,0],mw);
+  for(const[a,b]of[[6.75,14.92],[16.67,42.08]]){quad([b,0,DEEP],[a-b,0,0],[0,1.5,0],mw);quad([b,1.5,DEEP],[a-b,0,0],[0,8.5,0],glass);quad([b,10,DEEP],[a-b,0,0],[0,2.5,0],mw)}
+  quad([42.08,0,6.5],[0,0,DEEP-6.5],[0,H,0],mw);quad([42.05,0,15],[0,0,3.08],[0,7,0],door);quad([42.05,0,21.92],[0,0,3.08],[0,7,0],door);
+  quad([43.75,0,0],[0,0,6.5],[0,H,0],mw);quad([43.75,0,6.5],[-1.67,0,0],[0,H,0],mw);
+  const pier=box(14.92,16.67,0,H,24.67,DEEP,mat('#6a6d72'));
+  const edge=(x0,x1,y0,y1)=>{const g=new THREE.BufferGeometry().setFromPoints([V3(x0,y0,.05),V3(x1,y0,.05),V3(x1,y1,.05),V3(x0,y1,.05)]);return add(new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:0xffffff})))};
+  edge(11,12.29,3.92,5.75);edge(15.27,15.31,0,H);
+  const colM=[mat('#d9d9d6'),mat('#d9d9d6')],cols=colM.map(m=>add(new THREE.Mesh(new THREE.CylinderGeometry(1,1,H,32),m)));
+  const beams=BEAMX.map(([a,b],k)=>box(a,b,0,1,.02,k?DEEP-.02:24.66,mat('#8a8d92')));
+  const rigs=COL.map(c=>{const g=new THREE.Group(),body=new THREE.Mesh(new THREE.BoxGeometry(1.4,.45,1.1),flat(c)),bar=new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry),new THREE.LineBasicMaterial({color:0x111111})),len=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.16,20),flat('#ffffff'));
+    body.position.z=.6;bar.position.z=.6;len.rotation.x=Math.PI/2;g.add(body,bar,len);const pole=add(new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,H,12),flat('#cfd1d4')));return add(g),{g,pole}});
+  const cones=COL.map(c=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(36),3));const m=add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.09,side:THREE.DoubleSide,depthWrite:false})));
+    const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(24),3));const l=add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:c,transparent:true,opacity:.75})));m.frustumCulled=l.frustumCulled=false;return{m,l}});
+  function pattern(L){pats.forEach((t,i)=>{const c=t.image,g=c.getContext('2d'),hgt=1000,wid=Math.round(hgt*L.w/H);c.width=wid;c.height=hgt;const k=hgt/H,X=x=>(x-L.left[i])*k,Y=y=>hgt-y*k;
+    g.fillStyle=COL[i];g.globalAlpha=.62;g.fillRect(0,0,wid,hgt);g.globalAlpha=1;g.strokeStyle='#fff';
+    for(let x=Math.ceil(L.left[i]);x<=L.left[i]+L.w;x++){g.globalAlpha=x%5?.35:.9;g.lineWidth=x%5?2:4;g.beginPath();g.moveTo(X(x),0);g.lineTo(X(x),hgt);g.stroke()}
+    for(let y=0;y<=H;y++){g.globalAlpha=y%5?.35:.9;g.lineWidth=y%5?2:4;g.beginPath();g.moveTo(0,Y(y));g.lineTo(wid,Y(y));g.stroke()}
+    g.globalAlpha=1;g.lineWidth=6;g.beginPath();g.arc(wid/2,hgt/2,hgt*.42,0,7);g.stroke();g.lineWidth=14;g.strokeRect(7,7,wid-14,hgt-14);
+    g.fillStyle='#111';const bw=430,bh=250;g.fillRect(wid/2-bw/2,hgt/2-bh/2,bw,bh);g.fillStyle=COL[i];g.textAlign='center';g.textBaseline='middle';g.font='800 140px Archivo,Arial,sans-serif';g.fillText('P'+(i+1),wid/2,hgt/2-40);g.font='700 52px Archivo,Arial,sans-serif';g.fillText(`${L.pw} x ${L.ph}`,wid/2,hgt/2+72);
+    t.dispose();t.needsUpdate=true})}
+  const tags=['P1','P2','P3','Column 1','Column 2','','Blend','Blend'].map((s,i)=>{const e=document.createElement('span');e.className='tag';e.textContent=s;if(i<3)e.style.color=COL[i];$('tags').append(e);return{e,p:V3()}});
+  let last='',queued=0,cur='room';
+  const distLine=add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(),V3()]),new THREE.LineBasicMaterial({color:0xffffff})));distLine.frustumCulled=false;
+  function draw(){queued=0;const s=$('stage'),w=s.clientWidth,h=s.clientHeight;if(!w||!h)return;
+    ren.render(scene,cam);const v=V3(),put=[];
+    for(const t of[0,1,2,3,4,5,6,7].map(k=>tags[k])){v.copy(t.p).project(cam);const x=(v.x+1)/2*w,y=(1-v.y)/2*h,on=!t.off&&v.z<1&&x>0&&x<w&&y>0&&y<h;t.e.style.display=on?'':'none';if(!on)continue;const tw=t.e.offsetWidth,tx=Math.min(w-tw-4,Math.max(4,x-tw/2)),ty=Math.max(4,y-14);if(put.some(q=>tx<q[0]+q[2]+3&&q[0]<tx+tw+3&&Math.abs(ty-q[1])<26)){t.e.style.display='none';continue}put.push([tx,ty,tw]);t.e.style.transform=`translate(${tx}px,${ty}px)`}}
+  const ask=()=>{if(!queued)queued=requestAnimationFrame(draw)};orb.addEventListener('change',ask);
+  const VIEW={room:[[42,24,47],[20.5,3.5,10]],plan:[[20.9,56,16.4],[20.9,0,16.3]],wall:[[20.4,6.4,43],[20.4,6.2,0]],side:[[-30,7,15.5],[0,6,15.5]]};
+  const bare=on=>{pier.visible=!on;rigs.forEach((g,i)=>{g.g.visible=g.pole.visible=!on;tags[i].off=on});distLine.visible=!on;tags[5].off=on};orb.addEventListener('start',()=>{if(cur==='wall'){cur='';bare(false);ask()}});
+  setView=n=>{cur=n;bare(n==='wall');const[a,b]=VIEW[n],T=V3(...b),off=V3(...a).sub(T),k=Math.max(1,1.45/cam.aspect);cam.position.copy(T).addScaledVector(off,k);orb.target.copy(T);orb.update();ask()};
+  const ro=new ResizeObserver(()=>{const s=$('stage'),w=s.clientWidth,h=s.clientHeight;if(!w||!h)return;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(!ro.done){ro.done=1;setView('room')}ask()});ro.observe($('stage'));
+  cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',ask);
+  document.fonts?.ready.then(()=>{last='';refresh()});
+  paint=L=>{
+    if(last!==L.name){last=L.name;pattern(L)}
+    U.w.value=L.w;U.r.value=L.r;U.by.value=L.beamY;U.mark.value=+$('mark').checked;U.ramp.value=+$('ramp').checked;
+    L.cols.forEach((c,k)=>{U.col.value[k].set(...c);cols[k].position.set(c[0],H/2,c[1]);cols[k].scale.set(L.r,1,L.r);colM[k].uniforms.base.value.set([0,1,2].some(i=>gap(L,i,c)<0)?'#ff5a4a':'#d9d9d6');tags[3+k].p.set(c[0],2.2,c[1])});
+    beams.forEach(b=>{const d=Math.max(.01,H-L.beamY);b.scale.y=d;b.position.y=H-d/2});
+    L.cx.forEach((x,i)=>{U.lens.value[i].set(x,L.h,L.D);U.left.value[i]=L.left[i];rigs[i].g.position.set(x,L.h,L.D);rigs[i].pole.position.set(x,H/2,L.D+1.5);tags[i].p.set(x,L.h+1.3,L.D);
+      const a=[x,L.h,L.D],q=[[L.left[i],0,.04],[L.left[i]+L.w,0,.04],[L.left[i]+L.w,H,.04],[L.left[i],H,.04]],P=cones[i].m.geometry.attributes.position,E=cones[i].l.geometry.attributes.position;
+      P.array.set(q.flatMap((c,k)=>[...a,...c,...q[(k+1)%4]]));E.array.set(q.flatMap(c=>[...a,...c]));P.needsUpdate=E.needsUpdate=true;cones[i].m.visible=cones[i].l.visible=$('cone').checked});
+    const g=distLine.geometry.attributes.position;g.array.set([L.cx[2]+5.5,.06,0,L.cx[2]+5.5,.06,L.D]);g.needsUpdate=true;tags[5].e.textContent=ft(L.D);tags[5].p.set(L.cx[2]+5.5,.4,L.D/2);
+    [6,7].forEach((k,j)=>{tags[k].e.textContent=`Blend ${p1(L.blend)}`;tags[k].p.set(L.left[j+1]+L.over/2,H+.9,0)});
+    ask()};
+}catch(e){$('stage').insertAdjacentHTML('beforeend','<p style="position:absolute;inset:0;margin:auto;height:3em;padding:0 20px;text-align:center">The 3D view can\u2019t run in this browser. The numbers still work.</p>');console.error(e)}
+// ---------- readouts
+let liveT;
+function refresh(){
+  const L=layout(),C=coverage(L),sh=Math.abs(L.shift);
+  $('distO').textContent=ft(L.D);$('highO').textContent=ft(L.h);$('dist').setAttribute('aria-valuetext',ft(L.D));$('high').setAttribute('aria-valuetext',ft(L.h));
+  $('tr').textContent=n2(L.tr);$('bl').textContent=p1(L.blend);
+  const rows=[['Each image',`${L.w.toFixed(1)} x ${H} ft`],['Each overlap',`${ft(L.over)}, ${Math.round(L.over/L.w*L.pw)} px`],['Lens spacing',ft(L.step)],['Vertical lens shift needed',sh<.005?'None':`${p1(sh)}, image moves ${L.shift>0?'down':'up'}`],['Pixels per inch',(L.ph/150).toFixed(1)],['Blended picture',`${Math.round(W/L.w*L.pw).toLocaleString('en-US')} x ${L.ph.toLocaleString('en-US')}`],['Wall left unlit',`${C.dark.toFixed(1)} sq ft`]];
+  if(L.h>6)rows.push(['6 ft visitor casts a shadow',`within ${ft(6*L.D/L.h)} of wall`]);
+  $('more').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+  const say=L.cx.map((_,i)=>{const g=L.cols.map(c=>gap(L,i,c)),k=g[0]<g[1]?0:1;return g[k]<0?[`Blocked by Column ${g[0]<0&&g[1]<0?'1 and Column 2':k+1}. Loses ${p1(C.lost[i])} of its image.`,1]:g[k]>50?['Clear. The columns are behind it.',0]:[`Clear of Column ${k+1} by ${Math.round(g[k]*12)} in.`,0]});
+  $('clear').innerHTML=say.map((s,i)=>`<li><b style="color:${COL[i]}">P${i+1}</b><span class="${s[1]?'bad':''}">${s[0]}</span></li>`).join('');
+  const ok=clearAll(L);let best=null;for(let d=28;d>=3;d-=.25)if(clearAll(layout(d))){best=d;break}
+  $('hint').innerHTML=best==null?'No distance clears both columns at this resolution.':ok&&best>=L.D?`At this resolution the columns stay clear out to ${ft(best)}.`:`The farthest distance that clears both columns is ${ft(best)}. <button class="b" id="snap" style="margin-top:6px">Move there</button>`;
+  $('snap')?.addEventListener('click',()=>{$('dist').value=best;refresh();$('dist').focus()});
+  $('go').href='https://www.google.com/search?q='+encodeURIComponent(`${L.name} ${L.pw}x${L.ph} projector ${n2(L.tr)} throw ratio ${Math.ceil(sh*100)>0?Math.ceil(sh*100)+'% ':''}vertical lens shift`);
+  $('need').textContent=`Looking for: ${L.name} native (${L.pw} x ${L.ph}), throw ratio ${n2(L.tr)}, at least ${Math.ceil(sh*100)}% vertical lens shift.`;
+  $('view').setAttribute('aria-label',`3D room. Three ${L.name} projectors ${ft(L.D)} from the wall, lenses ${ft(L.h)} high.`);
+  clearTimeout(liveT);liveT=setTimeout(()=>{$('live').textContent=`Throw ratio ${n2(L.tr)}, blend ${p1(L.blend)}. ${say.map((s,i)=>`P${i+1}: ${s[0]}`).join(' ')}`},700);
+  paint(L);keep();
+}
+// ---------- wiring
+for(const i of[...IDS,...BOX])$(i).addEventListener('input',refresh);
+$('reset').addEventListener('click',()=>{for(const i in DEF)$(i).value=DEF[i];refresh()});
+$('views').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)setView(b.dataset.v)});
+refresh();
+}
+</script></body></html>
