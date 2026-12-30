@@ -28,8 +28,12 @@ select,input[type=number]{width:100%;min-height:44px;background:#24262a;border:1
 #clear{margin:16px 0;padding:0;list-style:none}#clear li{display:grid;grid-template-columns:34px 1fr;padding:4px 0}#clear b{font-weight:800}.bad{color:var(--bad);font-weight:700}
 .ck{display:flex;align-items:center;gap:10px;min-height:44px}.ck input{width:20px;height:20px;accent-color:var(--p3)}
 section{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
-#go{display:flex;align-items:center;justify-content:center;text-decoration:none;width:100%;background:var(--p3);color:#111;font-weight:800;border:0;font-size:18px;min-height:52px}#go:hover{background:#ffdb66}
-#need{font-size:15px;color:var(--soft);margin:8px 0}
+#go{width:100%;background:var(--p3);color:#111;font-weight:800;border:0;font-size:18px;min-height:52px}#go:hover{background:#ffdb66}
+#need,#msg{font-size:15px;color:var(--soft);margin:8px 0}
+#hits{list-style:none;margin:10px 0 0;padding:0}#hits li{padding:10px 0;border-top:1px solid var(--line)}#hits .n{font-weight:700;font-size:17px}#hits p{margin:2px 0 4px;font-size:15px;color:var(--soft)}
+#hits .r{display:flex;gap:14px;align-items:center;font-size:15px}#hits button{background:none;border:0;padding:8px 0;text-decoration:underline;cursor:pointer;min-height:36px}
+#pop{position:fixed;z-index:9;width:min(370px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:#f7f7f5;color:#111;border-radius:8px;padding:14px 16px;box-shadow:0 12px 40px #000a;font-size:15px}
+#pop h3{margin:0 0 6px;font-size:17px}#pop table{width:100%;border-collapse:collapse}#pop th,#pop td{text-align:left;padding:5px 6px 5px 0;border-bottom:1px solid #ccc;vertical-align:top}#pop thead th{font-size:13px;color:#555}#pop p{margin:8px 0 0}#pop .x{color:#a35a00;font-weight:700}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two label{font-size:14px}
 .note{font-size:14px;color:var(--soft)}
 @media(max-width:860px){main{display:block;height:auto}#stage{position:sticky;top:0;height:46dvh;min-height:270px;z-index:2}aside{border:0;overflow:visible}#views{left:8px;bottom:8px;gap:4px}#views .b{padding:6px 10px}.tag{font-size:13px}}
@@ -53,8 +57,8 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <div class="ck"><input type="checkbox" id="cone" checked><label for="cone">Show light beams</label></div>
 <section><h2>Find projectors that fit</h2>
 <p id="need" style="margin-top:0"></p>
-<a class="b" id="go" target="_blank" rel="noopener" href="https://www.google.com/search?q=projector">Search Google for projectors</a>
-<p class="note">Opens in a new tab with these specs filled in. Check each result against the numbers above.</p></section>
+<button class="b" id="go">Find matching projectors</button>
+<p id="warn" class="bad" hidden></p><p id="msg" role="status"></p><ul id="hits"></ul><p id="fine" class="note" hidden></p></section>
 <section><details><summary>Room measurements</summary>
 <p class="note" style="margin-top:0">From the venue's drawings. Column positions are approximate. The beam depth is an estimate from a photo, and so is the left beam's position. Enter site measurements here, in inches.</p>
 <div class="two">
@@ -65,6 +69,8 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <button class="b" id="reset">Reset measurements</button></details></section>
 <p id="live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
 </aside></main>
+<div id="pop" role="tooltip" hidden></div>
+<script src="projectors.js?v=1"></script>
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
 <script>
@@ -73,9 +79,10 @@ const $=i=>document.getElementById(i),W=40.75,H=12.5,DEEP=30.75,KEY='roomPlanner
 const RES={uhd:['UHD',3840,2160],hd:['HD',1920,1080],wuxga:['WUXGA',1920,1200],wxga:['WXGA',1280,800],xga:['XGA',1024,768],vga:['VGA',640,480]};
 const COL=['#28bfe6','#f468a6','#ffce33'],BEAMX=[[14.9,15.7],[33.58,34.42]];
 const IDS=['res','dist','high','c1x','c1z','c2x','c2z','cd','bd'],BOX=['mark','ramp','cone'],DEF={c1x:198,c1z:126,c2x:409,c2z:186,cd:10,bd:9};
+let searched=false;
 // ---------- saved state
-const pack=()=>({v:Object.fromEntries(IDS.map(i=>[i,$(i).value])),b:Object.fromEntries(BOX.map(i=>[i,$(i).checked]))});
-const unpack=s=>{if(!s)return;for(const i of IDS)if(s.v?.[i]!=null&&s.v[i]!=='')$(i).value=s.v[i];for(const i of BOX)if(s.b&&i in s.b)$(i).checked=s.b[i];};
+const pack=()=>({v:Object.fromEntries(IDS.map(i=>[i,$(i).value])),b:Object.fromEntries(BOX.map(i=>[i,$(i).checked])),searched});
+const unpack=s=>{if(!s)return;for(const i of IDS)if(s.v?.[i]!=null&&s.v[i]!=='')$(i).value=s.v[i];for(const i of BOX)if(s.b&&i in s.b)$(i).checked=s.b[i];;searched=!!s.searched};
 try{unpack(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(pack()))}catch(e){}};
 // ---------- geometry, all in feet. x from window wall, y up, z out from the projection wall
@@ -212,12 +219,55 @@ function refresh(){
   const ok=clearAll(L);let best=null;for(let d=28;d>=3;d-=.25)if(clearAll(layout(d))){best=d;break}
   $('hint').innerHTML=best==null?'No distance clears both columns at this resolution.':ok&&best>=L.D?`At this resolution the columns stay clear out to ${ft(best)}.`:`The farthest distance that clears both columns is ${ft(best)}. <button class="b" id="snap" style="margin-top:6px">Move there</button>`;
   $('snap')?.addEventListener('click',()=>{$('dist').value=best;refresh();$('dist').focus()});
-  $('go').href='https://www.google.com/search?q='+encodeURIComponent(`${L.name} ${L.pw}x${L.ph} projector ${n2(L.tr)} throw ratio ${Math.ceil(sh*100)>0?Math.ceil(sh*100)+'% ':''}vertical lens shift`);
   $('need').textContent=`Looking for: ${L.name} native (${L.pw} x ${L.ph}), throw ratio ${n2(L.tr)}, at least ${Math.ceil(sh*100)}% vertical lens shift.`;
   $('view').setAttribute('aria-label',`3D room. Three ${L.name} projectors ${ft(L.D)} from the wall, lenses ${ft(L.h)} high.`);
   clearTimeout(liveT);liveT=setTimeout(()=>{$('live').textContent=`Throw ratio ${n2(L.tr)}, blend ${p1(L.blend)}. ${say.map((s,i)=>`P${i+1}: ${s[0]}`).join(' ')}`},700);
-  paint(L);keep();
+  paint(L);hits(L,ok);keep();
 }
+// ---------- matching projectors. Only setups whose published specs all pass are ever listed
+const LIST=window.PROJECTORS||{checked:'',items:[]},esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const range=p=>p.min===p.max?`${n2(p.min)}, no zoom`:`${n2(p.min)} to ${n2(p.max)}`;
+function judge(p,L){ // lens numbers are for the full chip, so convert when the picture uses only part of it
+  const kx=p.chip[0]/L.pw,ky=p.chip[1]/L.ph,tr=L.tr/kx,need=Math.abs(L.shift)*100/ky,res=kx>=1&&ky>=1&&kx*ky<1.2,fixed=p.min===p.max;
+  const thr=fixed?Math.abs(tr/p.min-1)<=.01:tr>=p.min-1e-9&&tr<=p.max+1e-9;
+  return{part:kx!==1||ky!==1,tr,need,res,thr,shift:p.shift>=need-1e-9,fixed,edge:!fixed&&thr&&(tr<p.min*1.02||tr>p.max*.98),fit:res&&thr&&p.shift>=need-1e-9};
+}
+const google=p=>'https://www.google.com/search?q='+encodeURIComponent(`${p.maker} ${p.model} projector${p.lens&&p.lensNote!=='supplied'?` ${p.lens} lens`:''}`);
+function nearest(L){ // closest slider distance that has a match, without changing height or resolution
+  let best=null;for(let d=3;d<=28;d+=.25){const T=layout(d);if(LIST.items.some(p=>judge(p,T).fit)&&(best==null||Math.abs(d-L.D)<Math.abs(best-L.D)))best=d}return best}
+let shown=[];
+function hits(L,clear){
+  shut();$('hits').innerHTML='';for(const i of['warn','fine'])$(i).hidden=!searched;$('msg').textContent='';if(!searched)return;
+  $('warn').hidden=clear;$('warn').textContent='A column blocks a projector in this layout. Fix that before choosing one.';
+  const all=LIST.items.map(p=>({p,j:judge(p,L)}));shown=all.filter(o=>o.j.fit).sort((a,b)=>!!a.p.status-!!b.p.status||(a.p.lb??999)-(b.p.lb??999)||a.p.lumens-b.p.lumens);
+  if(shown.length)$('msg').textContent=`${shown.length} verified ${shown.length===1?'match':'matches'} from ${all.length} setups checked. ${shown.length===1?'It meets':'Each one meets'} the resolution, throw ratio and lens shift above. You need three of the same model.`;
+  else if(!all.some(o=>o.j.res))$('msg').textContent=`No verified matches. The list has no projectors with a native ${L.name} chip.`;
+  else{const d=nearest(L);$('msg').textContent='No verified matches for this layout.'+(d==null?' Try a lens height closer to 6 ft 3 in, the middle of the wall.':` The nearest distance with a match is ${ft(d)}. `);
+    if(d!=null){const b=document.createElement('button');b.className='b';b.textContent='Move there';b.onclick=()=>{$('dist').value=d;refresh();$('dist').focus()};$('msg').append(b)}}
+  $('fine').textContent=(+$('high').value>6.25?'With the lens above the middle of the wall, mount the projector upside down. Some of these lenses shift much further one way than the other. ':'')+`Specs come from makers and dealers, checked ${LIST.checked}. The list doesn\u2019t cover every projector made. Confirm the specs with the seller before ordering.`;
+  $('hits').innerHTML=shown.map(({p,j},i)=>`<li><a class="n" data-i="${i}" href="${esc(google(p))}" target="_blank" rel="noopener">${esc(p.maker)} ${esc(p.model)}</a><p>${p.lumens.toLocaleString('en-US')} lumens${p.lb?`, ${p.lb} lb`:''}${p.lens?p.lensNote==='supplied'?'. Lens included.':`. <b>Needs the ${esc(p.lens)} lens</b>, sold separately.`:'. Lens built in.'}${j.fixed?` No zoom: the lens must sit ${ft(p.min*L.w*p.chip[0]/L.pw)} from the wall.`:j.edge?' At the end of its zoom range, so there\u2019s little room to adjust.':''}${p.status?` ${esc(p.status)}.`:''}</p><div class="r"><button data-i="${i}" aria-expanded="false">Specs</button></div></li>`).join('');
+}
+// spec pop-up: hover, focus or the Specs button
+const pop=$('pop');let popT,popBy=null;
+function shut(){clearTimeout(popT);pop.hidden=true;document.querySelectorAll('#hits [aria-describedby]').forEach(e=>e.removeAttribute('aria-describedby'));document.querySelectorAll('#hits button').forEach(b=>b.setAttribute('aria-expanded','false'));popBy=null}
+function open(el){
+  clearTimeout(popT);const o=shown[+el.dataset.i];if(!o)return;const{p,j}=o,L=layout();
+  const rows=[['Native resolution',`${L.pw} x ${L.ph}`,`${p.chip[0]} x ${p.chip[1]}`],['Throw ratio'+(j.part?', full chip':''),n2(j.tr),range(p)],['Vertical lens shift'+(j.part?', full chip':''),Math.ceil(j.need-.001)+'%',`Up to ${p.shift}%`]];
+  const more=[['Lens',p.lens?`${p.lens}, ${p.lensNote}`:'Built in'],['Brightness',p.lumens.toLocaleString('en-US')+' lumens'],['Weight',p.lb?`${p.lb} lb${p.lbNote?', '+p.lbNote:''}`:'Not found'],['Built-in edge blending',p.blend?'Yes':'Not confirmed']];
+  if(j.part)more.unshift(['Picture',`Uses ${L.pw} x ${L.ph} of the chip, pixel for pixel`]);if(p.status)more.push(['Availability',p.status]);
+  pop.innerHTML=`<h3>${esc(p.maker)} ${esc(p.model)}</h3><table><thead><tr><th scope="col">Spec</th><th scope="col">Need</th><th scope="col">Has</th><th scope="col">Result</th></tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td><td>Fits</td></tr>`).join('')}</tbody></table><table><tbody>${more.map(r=>`<tr><th scope="row">${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table><p><a href="${esc(p.source)}" target="_blank" rel="noopener">Where these specs came from</a></p>`;
+  pop.hidden=false;popBy=el;const a=el.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+  let x=a.left-w-14,yy=a.top-20;if(x<12){x=Math.min(innerWidth-w-12,Math.max(12,a.left));yy=a.bottom+8;if(yy+h>innerHeight-12)yy=a.top-h-8}
+  pop.style.left=x+'px';pop.style.top=Math.max(12,Math.min(innerHeight-h-12,yy))+'px';el.setAttribute('aria-describedby','pop');
+}
+const later=()=>{clearTimeout(popT);popT=setTimeout(()=>{if(popBy?.tagName!=='BUTTON')shut()},260)};
+$('hits').addEventListener('pointerover',e=>{const a=e.target.closest('a.n');if(a&&e.pointerType!=='touch')open(a)});
+$('hits').addEventListener('pointerout',e=>{if(e.target.closest('a.n'))later()});
+$('hits').addEventListener('focusin',e=>{const a=e.target.closest('a.n');if(a&&a.matches(':focus-visible'))open(a)});$('hits').addEventListener('focusout',e=>{if(e.target.closest('a.n'))later()});
+$('hits').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const was=popBy===b;shut();if(!was){open(b);b.setAttribute('aria-expanded','true')}});
+pop.addEventListener('pointerenter',()=>clearTimeout(popT));pop.addEventListener('pointerleave',later);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('#hits'))shut()});
+$('go').addEventListener('click',()=>{searched=true;refresh();$('msg').scrollIntoView({block:'nearest'})});
 // ---------- wiring
 for(const i of[...IDS,...BOX])$(i).addEventListener('input',refresh);
 $('reset').addEventListener('click',()=>{for(const i in DEF)$(i).value=DEF[i];refresh()});
